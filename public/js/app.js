@@ -1,4 +1,4 @@
-/* CunDrop 面板逻辑 (Cloudflare Workers 版) */
+/* UP.BAOBAO 面板逻辑 (Cloudflare Workers 版) */
 const $ = (s) => document.querySelector(s);
 let FILES = [], SHARES = [];
 
