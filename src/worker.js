@@ -299,7 +299,7 @@ async function apiDownloadFile(request, env, url) {
   }
   if (!obj) return err('文件不存在', 404);
   const filename = encodeURIComponent(file.name).replace(/['()*]/g, escape);
-  const fallback = file.name.replace(/[^\x20-\x7E]/g, '_').replace(/["\]/g, '_') || 'download';
+  const fallback = file.name.replace(/[^\x20-\x7E]/g, '_').split('"').join('_') || 'download';
   const headers = {
     'Content-Type': file.mime || 'application/octet-stream',
     'Accept-Ranges': 'bytes',
