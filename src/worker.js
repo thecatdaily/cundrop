@@ -278,6 +278,42 @@ async function apiDeleteFile(request, env, url) {
   return json({ ok: true });
 }
 
+async function apiDownloadFile(request, env, url) {
+  const id = url.searchParams.get('id');
+  if (!id) return err('缺少 id', 400);
+  const file = await d1First(env, 'SELECT name, r2_key, size, mime FROM files WHERE id = ?', [id]);
+  if (!file) return err('文件不存在', 404);
+  const rangeHeader = request.headers.get('Range');
+  const range = parseRange(rangeHeader, file.size);
+  if (rangeHeader && !range) {
+    return new Response(null, {
+      status: 416,
+      headers: { 'Content-Range': 'bytes */' + file.size, 'Accept-Ranges': 'bytes', 'Cache-Control': 'private, no-store' },
+    });
+  }
+  let obj;
+  try {
+    obj = range ? await env.R2.get(file.r2_key, { range: { offset: range.start, length: range.length } }) : await env.R2.get(file.r2_key);
+  } catch {
+    return err('读取文件失败', 500);
+  }
+  if (!obj) return err('文件不存在', 404);
+  const filename = encodeURIComponent(file.name).replace(/['()*]/g, escape);
+  const fallback = file.name.replace(/[^\x20-\x7E]/g, '_').replace(/["\]/g, '_') || 'download';
+  const headers = {
+    'Content-Type': file.mime || 'application/octet-stream',
+    'Accept-Ranges': 'bytes',
+    'Content-Length': String(range ? range.length : file.size),
+    'Content-Disposition': "attachment; filename=\"" + fallback + "\"; filename*=UTF-8''" + filename,
+    'Cache-Control': 'private, no-store',
+  };
+  let status = 200;
+  if (range) {
+    status = 206;
+    headers['Content-Range'] = 'bytes ' + range.start + '-' + range.end + '/' + file.size;
+  }
+  return new Response(obj.body, { status, headers });
+}
 async function apiStats(env) {
   const row = await d1First(
     env,
@@ -558,6 +594,7 @@ export default {
     if (path.startsWith('/api/')) {
       if (!(await isAuthed(request, env))) return err('未登录', 401);
       if (path === '/api/files' && request.method === 'GET') return apiFiles(request, env, url);
+      if (path === '/api/files/download' && request.method === 'GET') return apiDownloadFile(request, env, url);
       if (path === '/api/upload-url' && request.method === 'POST') return apiUploadUrl(request, env);
       if (path === '/api/files/complete' && request.method === 'POST') return apiComplete(request, env);
       if (path === '/api/files' && request.method === 'DELETE') return apiDeleteFile(request, env, url);
