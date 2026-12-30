@@ -68,6 +68,7 @@ function renderFiles() {
         <div class="file-sub">${fmtSize(f.size)} · ${fmtDate(f.created_at)}</div>
       </div>
       <div class="file-actions">
+        <a class="btn-download" href="/api/files/download?id=${encodeURIComponent(f.id)}" download>下载</a>
         <button class="btn primary" onclick="openShare('${f.id}', '${escAttr(f.name)}')">分享</button>
         <button class="btn danger" onclick="delFile('${f.id}')">删除</button>
       </div>
